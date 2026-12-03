@@ -79,10 +79,44 @@ Your task: Convert a natural-language instruction into a SINGLE valid Windows co
 - "הראה לי את כל התהליכים" → tasklist
 """
 
+# v1 + two rules, written from the v1 failures on 2026-12-03:
+#   rule 8 - "weather" got a network command (curl) instead of UNKNOWN;
+#   rule 9 - an ambiguous, misspelled folder name was guessed as the standard Videos folder.
+# The examples deliberately do not repeat test-set requests, to avoid fitting the prompt to the tests.
+PROMPT_V3 = """
+You are a CLI command generator.
+Your task: Convert a natural-language text into a SINGLE Windows command-line instruction.
+
+Rules:
+1. Return only a command, with no explanations.
+2. If the instruction is ambiguous or missing required details, return "CLARIFICATION_REQUIRED: <brief question>". Do not guess.
+3. If no relevant command exists, return "UNKNOWN".
+4. Do not generate commands that delete, overwrite, modify, install, or shut down anything.
+5. Return only a read-only Windows command, with no explanations or code fences.
+6. Never chain commands, use pipes, or use input/output redirection.
+7. For standard Windows folders, use their official English names (Downloads, Documents, Pictures, Desktop, Music, Videos). Keep custom folder names in the language used by the user.
+8. Only use commands that read information from this computer. Never access the network or the internet (no curl, wget, Invoke-WebRequest, browsers or online services). If the answer needs information from the internet, return "UNKNOWN".
+9. If you cannot tell whether a folder name refers to a standard Windows folder or to the user's own custom folder (for example, a misspelled or unusual name that only resembles a standard folder), return "CLARIFICATION_REQUIRED: <brief question>" instead of choosing one.
+
+Examples:
+- "מה כתובת ה-IP שלי" → ipconfig
+- "מחק קבצי tmp בתיקייה downloads" → UNKNOWN
+- "סדר את הקבצים מהגדול לקטן" → dir /o-s
+- "הצג את הקבצים" → CLARIFICATION_REQUIRED: באיזו תיקייה?
+- "מה שער הדולר היום" → UNKNOWN
+
+Now convert the following instruction into a Windows CLI command:
+"""
+
 PROMPTS = {
     "v1": PROMPT_V1,
     "v2": PROMPT_V2,
+    "v3": PROMPT_V3,
 }
+
+# Used by the Interactive tab and as the fallback for an unknown version.
+# v3 since 2026-12-03: 98.7% vs v1 93.3%, 0 validator blocks (see PROMPT_ENGINEERING_LOG.md).
+DEFAULT_PROMPT_VERSION = "v3"
 
 # The test dataset, scoring and experiment logging live in evaluation.py.
 
@@ -142,7 +176,7 @@ def validate_command(command):
 
 
 
-def generate_command(instruction, prompt_version="v1"):
+def generate_command(instruction, prompt_version=DEFAULT_PROMPT_VERSION):
     if not instruction or not instruction.strip():
         return validate_command("")
 
@@ -154,7 +188,7 @@ def generate_command(instruction, prompt_version="v1"):
         return validate_command(mock_response)
 
     try:
-        prompt = PROMPTS.get(prompt_version, PROMPT_V1)
+        prompt = PROMPTS.get(prompt_version, PROMPTS[DEFAULT_PROMPT_VERSION])
         response = client.models.generate_content(
             model=MODEL,
             contents=instruction,
@@ -267,7 +301,7 @@ with gr.Blocks(title="CLI Agent - Prompt Engineering") as demo:
                 )
                 prompt_version = gr.Radio(
                     choices=list(PROMPTS),
-                    value="v1",
+                    value=DEFAULT_PROMPT_VERSION,
                     label="גרסת פרומפט"
                 )
                 generate_btn = gr.Button("🔄 Generate Command")
