@@ -16,6 +16,20 @@ class CommandSafetyTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertTrue(main.validate_command(command).startswith("BLOCKED:"))
 
+    def test_allows_userprofile_variable(self):
+        command = 'dir "%USERPROFILE%\\Downloads"'
+        self.assertEqual(main.validate_command(command), command)
+
+    def test_blocks_other_variables_and_operators_next_to_userprofile(self):
+        for command in (
+            'dir "%TEMP%"',
+            'dir %USERPROFILE%%TEMP%',
+            'dir "%USERPROFILE%" & del *',
+            'del "%USERPROFILE%\\Downloads\\*.tmp"',
+        ):
+            with self.subTest(command=command):
+                self.assertTrue(main.validate_command(command).startswith("BLOCKED:"))
+
     def test_blocks_mutating_ipconfig_options(self):
         self.assertTrue(main.validate_command("ipconfig /release").startswith("BLOCKED:"))
 
