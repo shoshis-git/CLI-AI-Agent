@@ -75,7 +75,7 @@ uv run python -m unittest test_safety test_evaluation
 uv run python run_eval.py                    # all versions, 3 runs per case
 uv run python run_eval.py --versions v1 --runs 1
 uv run python run_eval.py --compare-saved    # compare the latest saved runs, no API calls
-uv run test_quick.py                         # shortcut: v1, one run
+uv run test_quick.py                         # shortcut: v3, one run
 ```
 
 ## 📁 Project Structure
@@ -85,7 +85,7 @@ cli_agent/
 ├── main.py                      # Gradio app, prompts, command validator
 ├── evaluation.py                # Test dataset, scoring, experiment logs, comparison
 ├── run_eval.py                  # Command-line evaluation runner
-├── test_quick.py                # Shortcut: one run of v1
+├── test_quick.py                # Shortcut: one run of v3
 ├── test_safety.py               # Offline tests for the command validator
 ├── test_evaluation.py           # Offline tests for the scoring and comparison
 ├── PROMPT_ENGINEERING_LOG.md    # Detailed log & methodology
@@ -97,13 +97,16 @@ cli_agent/
 
 ## 🧩 Current Prompt Versions
 
-### V1 (current)
+### V3 (default)
+v1 plus two rules: only local, read-only commands with no network access (`UNKNOWN` if the answer needs the internet), and a clarifying question when a folder name could be either a standard Windows folder or the user's own folder. On 2026-12-03 it scored 98.7% against 93.3% for v1, with 0 validator blocks.
+
+### V1
 Read-only rules, asks for clarification instead of guessing, answers `UNKNOWN` for dangerous or impossible requests, and keeps the user's own folder names in Hebrew.
 
 ### V2 (historical baseline)
 The November 2025 "enhanced" prompt, restored as written. It predates the safety rules (it even has a `del` example), so comparing it with v1 shows what those rules change. The validator still blocks anything it proposes outside the allowlist.
 
-To try a new idea, add `PROMPT_V3` to `main.py`, register it in `PROMPTS`, and compare it with v1.
+The default version is `DEFAULT_PROMPT_VERSION` in `main.py`. To try a new idea, add `PROMPT_V4` to `main.py`, register it in `PROMPTS`, and compare it with v3.
 
 ## 📊 Test Dataset
 
